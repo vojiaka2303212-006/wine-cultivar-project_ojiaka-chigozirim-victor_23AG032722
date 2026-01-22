@@ -1,0 +1,84 @@
+# model_development.py
+
+import pandas as pd
+from sklearn.datasets import load_wine
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, classification_report
+import joblib
+
+# Load the Wine dataset
+data = load_wine()
+df = pd.DataFrame(data.data, columns=data.feature_names)
+df['cultivar'] = data.target
+
+# Handle missing values (none in this dataset)
+print("Missing values:", df.isnull().sum().sum())  # Should be 0
+
+# Feature selection: Select 6 features
+selected_features = [
+    'alcohol', 'malic_acid', 'ash', 'magnesium', 'flavanoids', 'proline'
+]
+X = df[selected_features]
+y = df['cultivar']
+
+# Feature scaling
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+# Save the scaler for later use in the app
+joblib.dump(scaler, 'scaler.joblib')
+
+# Split data into train and test sets
+X_train, X_test, y_train, y_test = train_test_split(X_scaled, y, test_size=0.2, random_state=42)
+
+# Implement Random Forest Classifier
+model = RandomForestClassifier(n_estimators=100, random_state=42)
+model.fit(X_train, y_train)
+
+# Evaluate the model
+y_pred = model.predict(X_test)
+accuracy = accuracy_score(y_test, y_pred)
+print(f"Accuracy: {accuracy:.4f}")
+print("Classification Report:\n", classification_report(y_test, y_pred))
+
+# Save the trained model
+joblib.dump(model, 'wine_model.joblib')
+
+python
+
+# app.py (Streamlit application)
+
+import streamlit as st
+import joblib
+import numpy as np
+
+# Load the model and scaler
+model = joblib.load('wine_model.joblib')
+scaler = joblib.load('scaler.joblib')
+
+# Streamlit app
+st.title("Wine Cultivar Origin Prediction")
+
+# Input fields for the 6 features
+alcohol = st.number_input("Alcohol", min_value=0.0, value=13.0)
+malic_acid = st.number_input("Malic Acid", min_value=0.0, value=2.0)
+ash = st.number_input("Ash", min_value=0.0, value=2.4)
+magnesium = st.number_input("Magnesium", min_value=0.0, value=100.0)
+flavanoids = st.number_input("Flavanoids", min_value=0.0, value=2.0)
+proline = st.number_input("Proline", min_value=0.0, value=700.0)
+
+# Predict button
+if st.button("Predict"):
+    # Prepare input data
+    input_data = np.array([[alcohol, malic_acid, ash, magnesium, flavanoids, proline]])
+    input_scaled = scaler.transform(input_data)
+    
+    # Make prediction
+    prediction = model.predict(input_scaled)[0]
+    
+    # Map to Cultivar 1,2,3 (since dataset uses 0,1,2)
+    cultivar = prediction + 1
+    st.success(f"Predicted Wine Cultivar: {cultivar}")
+
